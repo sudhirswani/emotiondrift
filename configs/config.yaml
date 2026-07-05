@@ -1,0 +1,49 @@
+project:
+  name: emotion_drift
+  random_seed: 42
+
+paths:
+  raw_data: data/raw/goemotions_texts.csv
+  processed_data: data/processed/cleaned.parquet
+  emotion_vectors: data/features/emotion_vectors.parquet
+  timelines: data/features/timelines.parquet
+  trained_model: models/trained_model.joblib
+  mindfulness_dictionary: data/dictionaries/mindfulness_dictionary.csv
+  distress_dictionary: data/dictionaries/distress_dictionary.csv
+  timeline_features: data/features/timeline_features.parquet
+  training_dataset: data/processed/training_dataset.parquet
+  predictions: data/predictions/predictions.csv
+
+emotion_model:
+  model_name: SamLowe/roberta-base-go_emotions
+  max_length: 128
+  batch_size: 32
+
+timeline:
+  sequence_length: 10
+
+labeling:
+  drift_threshold: 0.50
+  flow_variability_threshold: 1.50
+  coping_threshold: 2
+  distress_threshold: 3
+
+training:
+  test_size: 0.20
+  random_state: 42
+
+classifier:
+  algorithm: random_forest
+
+random_forest:
+  n_estimators: 200
+  max_depth: 15
+  class_weight: balanced
+
+logistic_regression:
+  max_iter: 1000
+  class_weight: balanced
+
+mlflow:
+  experiment_name: emotion_drift_prediction
+  tracking_uri: "sqlite:///mlflow.db"

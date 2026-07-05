@@ -1,18 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# MLflow
+mlruns/
 mlflow.db
-*.pyc
-data/features/*
-data/predictions/*
-data/processed/*
-data/interim/*
-logs/*
-mlruns/*
-models/*
-src/__pycache__/*
-src/entities/__pycache__/*
-src/feature_engineering/__pycache__/*
-src/inference/__pycache__/*
-src/labeling/__pycache__/*
-src/pipelines/__pycache__/*
-src/preprocessing/__pycache__/*
-src/training/__pycache__/*
-src/utils/__pycache__/*
+
+# Logs
+logs/
+
+# Models
+models/
+
+# Data
+data/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Ignore generated/large data
+data/raw/
+data/interim/
+data/processed/
+data/features/
+data/predictions/
+
+# Keep documentation and sample data
+!data/README.md
+!data/.gitkeep
+!data/sample/
+!data/sample/**
