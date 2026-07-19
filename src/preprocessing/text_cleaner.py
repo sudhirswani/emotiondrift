@@ -36,6 +36,9 @@ class TextCleaner:
 
         if len(text) == 0:
             return ""
+        
+        if text == '[removed]':
+            return ""
 
         # Expand contractions
         text = contractions.fix(text)

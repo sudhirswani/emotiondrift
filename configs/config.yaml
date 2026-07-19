@@ -2,8 +2,40 @@ project:
   name: emotion_drift
   random_seed: 42
 
+pipeline_control:
+  stop_file: stop.flag
+
+pipeline:
+  reuse_existing_outputs: false
+
+  stages:
+    dataset_loading: false
+    emotion_extraction: false
+    drift_calculation: false
+    feature_engineering: true
+    label_generation: true
+    training: false
+
+input:
+  # text keeps your existing Reddit/CSV pipeline.
+  # conversation runs ABCD/MultiWOZ/Taskmaster style dialogue pipeline.
+  mode: conversation
+
+conversation:
+  #dataset: abcd
+  #dataset: multiwoz24
+  dataset: taskmaster
+
+taskmaster:
+  versions:
+    - TM1
+    - TM2
+    - TM3
+    - TM4
+
 paths:
-  raw_data: data/raw/goemotions_texts.csv
+  #raw_data: data/raw/goemotions_texts.csv
+  raw_data: data/raw/lonemay22.csv
   processed_data: data/processed/cleaned.parquet
   emotion_vectors: data/features/emotion_vectors.parquet
   timelines: data/features/timelines.parquet
@@ -13,6 +45,27 @@ paths:
   timeline_features: data/features/timeline_features.parquet
   training_dataset: data/processed/training_dataset.parquet
   predictions: data/predictions/predictions.csv
+
+  # conversation_dataset_path: data/raw/abcd/abcd_v1.1.json.gz
+  # conversation_turns: data/processed/abcd_turns.parquet
+  # conversation_emotion_vectors: data/processed/abcd_emotion_turns.parquet
+  # conversation_drift: data/processed/abcd_emotion_drift.parquet
+  # conversation_features: data/processed/abcd_conversation_features.parquet
+  # conversation_training_dataset: data/processed/abcd_training_dataset.parquet
+
+  # conversation_dataset_path: data/raw/multiwoz24
+  # conversation_turns: data/processed/multiwoz24_turns.parquet
+  # conversation_emotion_vectors: data/processed/multiwoz24_emotion_turns.parquet
+  # conversation_drift: data/processed/multiwoz24_emotion_drift.parquet
+  # conversation_features: data/processed/multiwoz24_conversation_features.parquet
+  # conversation_training_dataset: data/processed/multiwoz24_training_dataset.parquet
+  
+  conversation_dataset_path: data/raw/taskmaster
+  conversation_turns: data/processed/taskmaster_turns.parquet
+  conversation_emotion_vectors: data/processed/taskmaster_emotion_turns.parquet
+  conversation_drift: data/processed/taskmaster_emotion_drift.parquet
+  conversation_features: data/processed/taskmaster_conversation_features.parquet
+  conversation_training_dataset: data/processed/taskmaster_training_dataset.parquet
 
 emotion_model:
   model_name: SamLowe/roberta-base-go_emotions
@@ -31,6 +84,22 @@ labeling:
 training:
   test_size: 0.20
   random_state: 42
+  # Available values:
+  # static, temporal, lexical, combined
+  feature_set: combined
+
+training_analysis:
+  output_directory: data/reports/training_analysis
+
+  # Warn when the complete dataset contains fewer positives.
+  minimum_positive_warning: 30
+
+  # Warn when the estimated test split contains fewer positives.
+  minimum_test_positive_warning: 10
+
+evaluation:
+  output_directory: data/reports/model_evaluation
+  primary_metric: pr_auc
 
 classifier:
   algorithm: random_forest
@@ -47,3 +116,279 @@ logistic_regression:
 mlflow:
   experiment_name: emotion_drift_prediction
   tracking_uri: "sqlite:///mlflow.db"
+
+experiments:
+  save_models: true
+  model_directory: models/experiments
+  output_directory: data/reports/experiments
+  results_file: experiment_results.csv
+
+  log_models: false
+
+  reporter:
+    output_directory: data/reports/experiments/reporter
+    primary_metric: pr_auc
+    image_format: png
+    dpi: 300
+
+  feature_sets:
+    - static
+    - temporal
+    - lexical
+    - combined
+
+  datasets:
+    abcd:
+      enabled: true
+      path: data/processed/abcd_training_dataset.parquet
+      display_name: ABCD
+
+    multiwoz24:
+      enabled: true
+      path: data/processed/multiwoz24_training_dataset.parquet
+      display_name: MultiWOZ 2.4
+
+    taskmaster:
+      enabled: true
+      path: data/processed/taskmaster_training_dataset.parquet
+      display_name: Taskmaster TM1-TM4
+
+cross_validation:
+  enabled: true
+  n_splits: 5
+  n_repeats: 5
+  random_state: 42
+  output_directory: data/reports/cross_validation
+  summary_file: cv_summary.csv
+
+  models:
+    - logistic_regression
+    - random_forest
+  
+feature_importance:
+  enabled: true
+  output_directory: data/reports/feature_importance
+
+  experiments:
+    # Best combined policy-approximation models
+    - dataset_key: abcd
+      feature_set: combined
+      model_name: Random Forest
+
+    - dataset_key: multiwoz24
+      feature_set: combined
+      model_name: Random Forest
+
+    - dataset_key: taskmaster
+      feature_set: combined
+      model_name: Random Forest
+
+    # Best temporal models directly related to emotion drift
+    - dataset_key: abcd
+      feature_set: temporal
+      model_name: Random Forest
+
+    - dataset_key: multiwoz24
+      feature_set: temporal
+      model_name: Logistic Regression
+
+    - dataset_key: taskmaster
+      feature_set: temporal
+      model_name: Random Forest
+
+threshold_optimization:
+  enabled: true
+
+  # Supported:
+  # f1, balanced_accuracy, precision, recall, utility
+  objective: f1
+
+  # Optional constraints
+  minimum_precision: 0.0
+  minimum_recall: 0.80
+
+  # Used when objective is utility.
+  #
+  # A false negative is costlier because it represents a missed
+  # intervention opportunity.
+  true_positive_value: 1.0
+  false_positive_cost: 0.05
+  false_negative_cost: 1.0
+
+  output_directory: data/reports/threshold_optimization
+
+  # Out-of-fold threshold-selection folds, applied only to the
+  # training portion.
+  validation_folds: 5
+
+  experiments:
+    - dataset_key: abcd
+      feature_set: temporal
+      model_name: Random Forest
+
+    - dataset_key: multiwoz24
+      feature_set: temporal
+      model_name: Logistic Regression
+
+    - dataset_key: taskmaster
+      feature_set: temporal
+      model_name: Random Forest
+
+    - dataset_key: abcd
+      feature_set: combined
+      model_name: Random Forest
+
+    - dataset_key: multiwoz24
+      feature_set: combined
+      model_name: Random Forest
+
+    - dataset_key: taskmaster
+      feature_set: combined
+      model_name: Random Forest
+
+    - dataset_key: multiwoz24
+      feature_set: temporal
+      model_name: Random Forest
+  reporter:
+    output_directory: data/reports/threshold_optimization/reporter
+    image_format: png
+    dpi: 300
+
+cross_dataset:
+  enabled: true
+  output_directory: data/reports/cross_dataset
+  results_file: cross_dataset_results.csv
+
+  reporter:
+    output_directory: data/reports/cross_dataset/reporter
+    image_format: png
+    dpi: 300
+
+  # default, source_optimized, or both
+  threshold_mode: both
+  default_threshold: 0.50
+
+  experiments:
+    # Temporal Random Forest transfer
+    - source_dataset: abcd
+      target_dataset: multiwoz24
+      feature_set: temporal
+      model_name: Random Forest
+
+    - source_dataset: abcd
+      target_dataset: taskmaster
+      feature_set: temporal
+      model_name: Random Forest
+
+    - source_dataset: multiwoz24
+      target_dataset: abcd
+      feature_set: temporal
+      model_name: Random Forest
+
+    - source_dataset: multiwoz24
+      target_dataset: taskmaster
+      feature_set: temporal
+      model_name: Random Forest
+
+    - source_dataset: taskmaster
+      target_dataset: abcd
+      feature_set: temporal
+      model_name: Random Forest
+
+    - source_dataset: taskmaster
+      target_dataset: multiwoz24
+      feature_set: temporal
+      model_name: Random Forest
+
+    # Combined Random Forest transfer
+    - source_dataset: abcd
+      target_dataset: multiwoz24
+      feature_set: combined
+      model_name: Random Forest
+
+    - source_dataset: abcd
+      target_dataset: taskmaster
+      feature_set: combined
+      model_name: Random Forest
+
+    - source_dataset: multiwoz24
+      target_dataset: abcd
+      feature_set: combined
+      model_name: Random Forest
+
+    - source_dataset: multiwoz24
+      target_dataset: taskmaster
+      feature_set: combined
+      model_name: Random Forest
+
+    - source_dataset: taskmaster
+      target_dataset: abcd
+      feature_set: combined
+      model_name: Random Forest
+
+    - source_dataset: taskmaster
+      target_dataset: multiwoz24
+      feature_set: combined
+      model_name: Random Forest
+
+label_sensitivity:
+  enabled: true
+  output_directory: data/reports/label_sensitivity
+
+  feature_set: combined
+  model_name: Random Forest
+
+  n_splits: 5
+  n_repeats: 3
+  random_state: 42
+  minimum_positive_samples: 5
+
+  datasets:
+    abcd:
+      enabled: true
+      display_name: ABCD
+      features_path: data/processed/abcd_conversation_features.parquet
+
+    multiwoz24:
+      enabled: true
+      display_name: MultiWOZ 2.4
+      features_path: data/processed/multiwoz24_conversation_features.parquet
+
+    taskmaster:
+      enabled: true
+      display_name: Taskmaster TM1-TM4
+      features_path: data/processed/taskmaster_conversation_features.parquet
+  
+  reporter:
+    output_directory: data/reports/label_sensitivity/reporter
+    image_format: png
+    dpi: 300
+
+  scenarios:
+    conservative:
+      display_name: Conservative
+      drift_threshold: 0.60
+      flow_variability_threshold: 1.75
+      coping_threshold: 2
+      distress_threshold: 4
+
+    baseline:
+      display_name: Baseline
+      drift_threshold: 0.50
+      flow_variability_threshold: 1.50
+      coping_threshold: 2
+      distress_threshold: 3
+
+    moderate:
+      display_name: Moderate
+      drift_threshold: 0.40
+      flow_variability_threshold: 1.25
+      coping_threshold: 2
+      distress_threshold: 2
+
+    liberal:
+      display_name: Liberal
+      drift_threshold: 0.30
+      flow_variability_threshold: 1.00
+      coping_threshold: 2
+      distress_threshold: 2

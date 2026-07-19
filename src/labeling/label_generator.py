@@ -12,7 +12,7 @@ import pandas as pd
 
 from src.utils.config import Config
 from src.utils.logger import Logger
-
+from src.utils.pipeline_control import PipelineControl
 logger = Logger.get_logger(__name__)
 
 
@@ -21,33 +21,84 @@ class LabelGenerator:
     Generates synthetic labels from engineered features.
     """
 
-    def __init__(self):
-        """Initialize labeling thresholds from configuration."""
+    def __init__(
+        self,
+        drift_threshold: float | None = None,
+        flow_variability_threshold: float | None = None,
+        coping_threshold: int | None = None,
+        distress_threshold: int | None = None,
+    ):
+        """
+        Initialize labeling thresholds.
 
-        self.drift_threshold = Config.get(
-            "labeling.drift_threshold"
+        Explicit values are used when supplied. Otherwise, values
+        are loaded from the standard labeling configuration.
+        """
+
+        self.drift_threshold = (
+            float(drift_threshold)
+            if drift_threshold is not None
+            else Config.get(
+                "labeling.drift_threshold"
+            )
         )
 
-        self.flow_variability_threshold = Config.get(
-            "labeling.flow_variability_threshold"
+        self.flow_variability_threshold = (
+            float(flow_variability_threshold)
+            if flow_variability_threshold is not None
+            else Config.get(
+                "labeling.flow_variability_threshold"
+            )
         )
 
-        self.coping_threshold = Config.get(
-            "labeling.coping_threshold"
+        self.coping_threshold = (
+            int(coping_threshold)
+            if coping_threshold is not None
+            else Config.get(
+                "labeling.coping_threshold"
+            )
         )
 
-        self.distress_threshold = Config.get(
-            "labeling.distress_threshold"
+        self.distress_threshold = (
+            int(distress_threshold)
+            if distress_threshold is not None
+            else Config.get(
+                "labeling.distress_threshold"
+            )
         )
 
         for name, value in {
             "drift_threshold": self.drift_threshold,
-            "flow_variability_threshold": self.flow_variability_threshold,
+            "flow_variability_threshold": (
+                self.flow_variability_threshold
+            ),
             "coping_threshold": self.coping_threshold,
             "distress_threshold": self.distress_threshold,
         }.items():
             if value is None:
-                raise ValueError(f"Missing configuration: labeling.{name}")
+                raise ValueError(
+                    f"Missing configuration: labeling.{name}"
+                )
+
+        if self.drift_threshold < 0:
+            raise ValueError(
+                "drift_threshold cannot be negative."
+            )
+
+        if self.flow_variability_threshold < 0:
+            raise ValueError(
+                "flow_variability_threshold cannot be negative."
+            )
+
+        if self.coping_threshold < 0:
+            raise ValueError(
+                "coping_threshold cannot be negative."
+            )
+
+        if self.distress_threshold < 0:
+            raise ValueError(
+                "distress_threshold cannot be negative."
+            )
 
     def _calculate_label(self, row: pd.Series) -> int:
         """
@@ -115,11 +166,19 @@ class LabelGenerator:
 
         labeled_df = feature_df.copy()
 
+        PipelineControl.check_stop(
+            "before label generation"
+        )
+
         labeled_df["intervention_worthy"] = (
             labeled_df.apply(
                 self._calculate_label,
                 axis=1,
             )
+        )
+
+        PipelineControl.check_stop(
+            "after label generation"
         )
 
         positive_labels = (

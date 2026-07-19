@@ -4,7 +4,7 @@ from transformers import (
 )
 
 import torch
-
+from src.utils.pipeline_control import PipelineControl
 from src.utils.logger import Logger
 from src.utils.config import Config
 from src.entities.emotion_prediction import EmotionPrediction
@@ -143,47 +143,71 @@ class EmotionExtractor:
 
         return predictions
     
-    def predict_batch(self, texts: List[str]) -> List[EmotionPrediction]:
+    def predict_batch(
+        self,
+        texts: List[str],
+    ) -> List[EmotionPrediction]:
         """
         Predict emotions for a large collection of texts.
 
-        Parameters
-        ----------
-        texts : List[str]
-
-        Returns
-        -------
-        List[EmotionPrediction]
+        The stop flag is checked before every batch. If it exists,
+        processing stops after the previous batch completed.
         """
 
         if not texts:
             return []
 
-        logger.info(f"Processing {len(texts)} texts...")
+        logger.info(
+            "Processing %d texts...",
+            len(texts),
+        )
 
         start = time.perf_counter()
+        predictions: List[EmotionPrediction] = []
 
-        predictions = []
+        total_batches = (
+            len(texts) + self.batch_size - 1
+        ) // self.batch_size
 
-        for i in tqdm(
-            range(0, len(texts), self.batch_size),
-            desc="Emotion Extraction",
+        for batch_number, i in enumerate(
+            tqdm(
+                range(
+                    0,
+                    len(texts),
+                    self.batch_size,
+                ),
+                desc="Emotion Extraction",
+            ),
+            start=1,
         ):
+            PipelineControl.check_stop(
+                "emotion extraction before "
+                f"batch {batch_number}/{total_batches}"
+            )
 
-            batch = texts[i:i+self.batch_size]
+            batch = texts[
+                i:i + self.batch_size
+            ]
+
+            batch_predictions = self._predict_batch(
+                batch
+            )
 
             predictions.extend(
-                self._predict_batch(batch)
+                batch_predictions
             )
 
         elapsed = time.perf_counter() - start
 
         logger.info(
-            f"Finished in {elapsed:.2f} sec"
+            "Finished emotion extraction in %.2f sec",
+            elapsed,
         )
 
-        logger.info(
-            f"Average speed = {len(texts)/elapsed:.2f} texts/sec"
-        )
+        if elapsed > 0:
+            logger.info(
+                "Average speed = %.2f texts/sec",
+                len(texts) / elapsed,
+            )
 
         return predictions

@@ -11,7 +11,9 @@ class TrainingPipeline:
     def __init__(self):
 
         self.logger = Logger.get_logger(__name__)
-        self.trainer = Trainer()
+        self.trainer = Trainer(
+            dataset_name="goemotions",
+        )
 
     def run(self):
         """
