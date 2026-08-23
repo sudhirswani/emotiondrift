@@ -392,3 +392,39 @@ label_sensitivity:
       flow_variability_threshold: 1.00
       coping_threshold: 2
       distress_threshold: 2
+
+statistical_comparison:
+  input_directory: data/reports/cross_validation
+  output_directory: data/reports/statistical_comparison
+  results_path: data/reports/statistical_comparison/statistical_comparisons.csv
+  confidence_level: 0.95
+  bootstrap_iterations: 10000
+  random_state: 42
+  significance_level: 0.05
+
+  reporter:
+    output_directory: data/reports/statistical_comparison/reporter
+    image_format: png
+    dpi: 300
+
+experiment_pipeline:
+  project_root: .
+  manifest_path: data/reports/experiment_pipeline/pipeline_manifest.json
+  stop_on_failure: true
+
+  stages:
+    - name: Generate Label Sensitivity
+      script: generate_label_sensitivity.py
+      enabled: true
+
+    - name: Generate Label Sensitivity Report
+      script: generate_label_sensitivity_report.py
+      enabled: true
+
+    - name: Generate Statistical Comparisons
+      script: generate_statistical_comparisons.py
+      enabled: true
+
+    - name: Generate Statistical Comparison Report
+      script: generate_statistical_comparison_report.py
+      enabled: true
